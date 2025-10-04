@@ -882,27 +882,23 @@ function process_single_podcast($post_id, $fileName, $log) {
 
     $all_episodes = json_decode(file_get_contents($fileName), true);
     if (!$all_episodes) {
-        return ['post_id' => $post_id, 'status' => 'error', 'message' => 'JSON invalide'];
+        $all_episodes = []; // Si vide ou null, initialiser tableau vide
     }
 
-    // Compter anciens
     $old_count = 0;
     foreach ($all_episodes as $ep) {
         if ($ep['post_id'] == $post_id) $old_count++;
     }
 
-    // Supprimer anciens
     $all_episodes = array_values(array_filter($all_episodes, function($ep) use ($post_id) {
         return $ep['post_id'] != $post_id;
     }));
 
-    // Feed
     $feedid = get_field('origin_id', $post_id);
     if (!$feedid) {
         return ['post_id' => $post_id, 'status' => 'error', 'message' => 'origin_id manquant'];
     }
 
-    // API
     $apiKey = 'UQ9BK94AUNCCNCVVFRTZ';
     $apiSecret = 'teMYqdrBgamSWpVnd7q4WABSBBZz3j$^uVSWwHuH';
     $time = time();
@@ -938,7 +934,6 @@ function process_single_podcast($post_id, $fileName, $log) {
 
     $feed_url = $data['feed']['url'];
 
-    // XML
     libxml_use_internal_errors(true);
     $context = stream_context_create(['http' => ['timeout' => 30, 'user_agent' => 'LivelearPodcast']]);
 
@@ -952,7 +947,6 @@ function process_single_podcast($post_id, $fileName, $log) {
         return ['post_id' => $post_id, 'status' => 'error', 'message' => 'Parse XML'];
     }
 
-    // Traiter
     $items = $xml->channel[0]->item;
     $url_image = get_field('url_image_xml', $post_id);
     $new_count = 0;
@@ -979,19 +973,22 @@ function process_single_podcast($post_id, $fileName, $log) {
         return ['post_id' => $post_id, 'status' => 'no_change', 'message' => 'Aucun nouvel épisode'];
     }
 
-    // Nettoyer
+    // Nettoyer les données SANS mb_convert_encoding
     foreach ($all_episodes as &$ep) {
-        $ep['episode_title'] = mb_convert_encoding($ep['episode_title'], 'UTF-8', 'UTF-8');
-        $ep['episode_description'] = mb_convert_encoding($ep['episode_description'], 'UTF-8', 'UTF-8');
-        $ep['episode_image'] = mb_convert_encoding($ep['episode_image'], 'UTF-8', 'UTF-8');
-        $ep['episode_id'] = mb_convert_encoding($ep['episode_id'], 'UTF-8', 'UTF-8');
-
+        // Supprimer caractères de contrôle
         $ep['episode_title'] = preg_replace('/[\x00-\x1F\x7F]/u', '', $ep['episode_title']);
         $ep['episode_description'] = preg_replace('/[\x00-\x1F\x7F]/u', '', $ep['episode_description']);
+
+        // Forcer UTF-8 propre avec iconv si disponible
+        if (function_exists('iconv')) {
+            $ep['episode_title'] = iconv('UTF-8', 'UTF-8//IGNORE', $ep['episode_title']);
+            $ep['episode_description'] = iconv('UTF-8', 'UTF-8//IGNORE', $ep['episode_description']);
+            $ep['episode_image'] = iconv('UTF-8', 'UTF-8//IGNORE', $ep['episode_image']);
+            $ep['episode_id'] = iconv('UTF-8', 'UTF-8//IGNORE', $ep['episode_id']);
+        }
     }
     unset($ep);
 
-    // Encoder
     $json = json_encode($all_episodes, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_IGNORE);
 
     if (!$json) {
@@ -1002,7 +999,6 @@ function process_single_podcast($post_id, $fileName, $log) {
         return ['post_id' => $post_id, 'status' => 'error', 'message' => 'Sauvegarde'];
     }
 
-    // Vérifier
     $all_episodes = json_decode(file_get_contents($fileName), true);
     $final = 0;
     foreach ($all_episodes as $ep) {
@@ -1017,6 +1013,7 @@ function process_single_podcast($post_id, $fileName, $log) {
         'added' => $new_count
     ];
 }
+
 function debug_podcast_feed($post_id = null, $return_data = false) {
 
     // Si pas de post_id, prendre depuis GET
