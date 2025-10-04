@@ -2962,12 +2962,32 @@ add_action( 'rest_api_init', function () {
     ));
      register_rest_route ('custom/v1', '/migration-episodes-podcast-on-json', array(
         'methods' => 'GET',
-        'callback' => 'migration_episodes_podcast'
+            'callback' => 'migration_episodes_podcast'
     ));
     register_rest_route ('custom/v1', '/update-on-podcastindex', array(
         'methods' => 'GET',
         'callback' => 'update_podcast_on_podcastindex'
     ));
+
+    register_rest_route ('custom/v1', '/test_single_podcast', array(
+        'methods' => 'GET',
+        'callback' => 'test_single_podcast'
+    ));
+
+    register_rest_route('custom/v1', '/replace_single_podcast', array(
+        'methods' => 'GET',
+        'callback' => 'replace_podcast_episodes_for_post',
+        'permission_callback' => '__return_true',
+        'args' => array(
+            'post_id' => array(
+                'required' => true,
+                'validate_callback' => function($param) {
+                    return is_numeric($param);
+                }
+            )
+        )
+    ));
+
     register_rest_route ('custom/v1', 'loket/code', array(
         'methods' => 'POST',
         'callback' => 'get_code_loket'
